@@ -1,0 +1,7 @@
+﻿rich>=13.0.0
+prompt-toolkit>=3.0.0
+openai>=1.0.0
+sqlalchemy>=2.0.0
+python-dotenv>=1.0.0
+fastapi>=0.100.0
+uvicorn>=0.23.0

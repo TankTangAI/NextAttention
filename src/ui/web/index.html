@@ -1,0 +1,307 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>nextAttention</title>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f1117;--sidebar-bg:#161822;--chat-bg:#1a1c2e;--panel-bg:#161822;
+  --text:#e1e4e8;--text-dim:#8b949e;--text-muted:#484f58;
+  --border:#30363d;--accent:#58a6ff;--accent-dim:#1f6feb;
+  --user-bg:#1f2937;--assistant-bg:transparent;
+  --warn:#d29922;--ok:#3fb950;--err:#f85149;
+  --radius:6px;
+}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);overflow:hidden}
+.app{display:grid;grid-template-columns:260px 1fr 360px;height:100vh}
+
+/* Sidebar */
+.sidebar{background:var(--sidebar-bg);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.sidebar-header{padding:16px;border-bottom:1px solid var(--border)}
+.sidebar-header h1{font-size:16px;font-weight:600;margin-bottom:10px}
+.sidebar-header .logo{color:var(--accent)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text);font-size:13px;cursor:pointer;transition:background .15s}
+.btn:hover{background:#252836}
+.btn.primary{background:var(--accent-dim);border-color:var(--accent-dim);color:#fff}
+.btn.primary:hover{background:var(--accent)}
+.conv-list{flex:1;overflow-y:auto;padding:8px}
+.conv-item{padding:10px 12px;border-radius:var(--radius);cursor:pointer;margin-bottom:2px;font-size:13px;color:var(--text-dim);transition:background .1s;display:flex;justify-content:space-between;align-items:center}
+.conv-item:hover{background:#1e2130}
+.conv-item.active{background:#1f2937;color:var(--text)}
+.conv-item .count{font-size:11px;color:var(--text-muted)}
+.sidebar-footer{padding:12px 16px;border-top:1px solid var(--border);font-size:11px;color:var(--text-muted)}
+
+/* Chat */
+.chat{display:flex;flex-direction:column;overflow:hidden;background:var(--chat-bg)}
+.chat-header{padding:14px 20px;border-bottom:1px solid var(--border);font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+.chat-messages{flex:1;overflow-y:auto;padding:16px 20px}
+.chat-input-area{padding:12px 20px 16px;border-top:1px solid var(--border)}
+.chat-input-area textarea{width:100%;padding:10px 14px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text);font-size:14px;resize:none;min-height:44px;max-height:160px;font-family:inherit;outline:none;transition:border-color .15s}
+.chat-input-area textarea:focus{border-color:var(--accent-dim)}
+.chat-input-row{display:flex;gap:8px;margin-top:8px;justify-content:flex-end}
+.chat-input-row .hint{flex:1;font-size:11px;color:var(--text-muted);align-self:center}
+
+/* Messages */
+.msg{margin-bottom:20px;animation:fadeIn .2s}
+.msg.user{display:flex;flex-direction:column;align-items:flex-end}
+.msg.user .content{padding:10px 16px;background:var(--user-bg);border-radius:var(--radius);max-width:50%;margin-left:auto}
+.msg.assistant .content{max-width:90%}
+.msg.user .role{text-align:right}
+.msg .role{font-size:11px;color:var(--text-muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px}
+.msg .content p{margin-bottom:8px}
+.msg .content p:last-child{margin-bottom:0}
+.msg .content pre{background:#0d1117;padding:12px;border-radius:4px;overflow-x:auto;margin:8px 0;font-size:13px}
+.msg .content code{font-size:13px}
+.msg .content ul,.msg .content ol{padding-left:20px;margin:6px 0}
+
+/* Agent B inline */
+.agent-b-info{margin:6px 0 14px 20px;font-size:12px;border-left:2px solid var(--border);padding:4px 12px;animation:fadeIn .3s}
+.agent-b-info .prediction{color:var(--text-dim)}
+.agent-b-info .result{display:inline-flex;align-items:center;gap:4px;font-weight:600}
+.agent-b-info .result.similar{color:var(--ok)}
+.agent-b-info .result.dissimilar{color:var(--warn)}
+.agent-b-info .reason{color:var(--text-muted);font-style:italic;margin-top:2px}
+
+/* Right Panel */
+.panel{background:var(--panel-bg);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.panel-header{padding:14px 16px;border-bottom:1px solid var(--border);font-size:13px;font-weight:600;color:var(--text-dim);text-transform:uppercase;letter-spacing:.5px}
+.panel-body{flex:1;overflow-y:auto;padding:12px 16px}
+.panel-section{margin-bottom:16px}
+.panel-section h3{font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;padding-bottom:4px;border-bottom:1px solid var(--border)}
+.panel-section .entry{padding:8px 10px;background:var(--bg);border-radius:4px;margin-bottom:6px;font-size:12px;cursor:pointer;transition:background .15s}
+.panel-section .entry:hover{background:#1e2130}
+.panel-section .entry .label{color:var(--text-dim);margin-bottom:2px}
+.panel-section .entry .value{cursor:pointer;max-height:56px;overflow:hidden;position:relative;line-height:1.5;word-break:break-word}
+.panel-section .entry .value::after{content:"";position:absolute;bottom:0;right:0;width:100%;height:24px;background:linear-gradient(to bottom,transparent,var(--bg))}
+.panel-section .tag{display:inline-block;padding:1px 6px;border-radius:3px;font-size:11px}
+.panel-section .tag.similar{background:rgba(63,185,80,.15);color:var(--ok)}
+.panel-section .tag.dissimilar{background:rgba(210,153,34,.15);color:var(--warn)}
+.panel-section .preview-hint{color:var(--accent);font-size:11px}
+.panel-empty{color:var(--text-muted);font-size:12px;text-align:center;padding:40px 0}
+
+/* Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;display:none;align-items:center;justify-content:center}
+.modal-overlay.show{display:flex}
+.modal{background:var(--chat-bg);border:1px solid var(--border);border-radius:8px;max-width:720px;width:90%;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 8px 32px rgba(0,0,0,.4);animation:fadeIn .15s}
+.modal-header{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.modal-header h2{font-size:14px;font-weight:600;margin:0}
+.modal-close{background:none;border:none;color:var(--text-dim);font-size:22px;cursor:pointer;padding:4px 10px;border-radius:4px;line-height:1}
+.modal-close:hover{background:#252836;color:var(--text)}
+.modal-body{padding:18px;overflow-y:auto;flex:1;font-size:13px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+
+/* Streaming cursor */
+.cursor-blink{animation:blink .8s infinite;color:var(--accent)}
+@keyframes blink{50%{opacity:0}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:#484f58}
+
+/* Toast */
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 16px;background:var(--err);color:#fff;border-radius:var(--radius);font-size:13px;z-index:100;animation:fadeIn .2s;display:none}
+.toast.show{display:block}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h1><span class="logo">◈</span> nextAttention</h1>
+      <button class="btn primary" onclick="newChat()" style="width:100%">+ New Chat</button>
+    </div>
+    <div class="conv-list" id="conv-list"></div>
+    <div class="sidebar-footer" id="sidebar-status">Loading...</div>
+  </aside>
+  <main class="chat">
+    <div class="chat-header" id="chat-header">Select a conversation</div>
+    <div class="chat-messages" id="chat-messages"></div>
+    <div class="chat-input-area">
+      <textarea id="chat-input" rows="1" placeholder="Type a message..." disabled></textarea>
+      <div class="chat-input-row">
+        <span class="hint">Enter to send, Shift+Enter for newline</span>
+        <button class="btn primary" id="send-btn" onclick="sendMessage()" disabled>Send</button>
+      </div>
+    </div>
+  </main>
+  <aside class="panel">
+    <div class="panel-header">LLM Interactions</div>
+    <div class="panel-body" id="panel-body">
+      <div class="panel-empty">Send a message to see LLM interaction details</div>
+    </div>
+  </aside>
+</div>
+<div class="toast" id="toast"></div>
+<div class="modal-overlay" id="modal-overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-title">Detail</h2>
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+let state = { conversations: [], activeId: null, streaming: false, turns: [] };
+const $ = id => document.getElementById(id);
+const convList = $("conv-list"), chatHeader = $("chat-header"), chatMessages = $("chat-messages");
+const chatInput = $("chat-input"), sendBtn = $("send-btn"), panelBody = $("panel-body");
+const sidebarStatus = $("sidebar-status"), toast = $("toast");
+
+function showToast(msg) { toast.textContent = msg; toast.classList.add("show"); setTimeout(() => toast.classList.remove("show"), 3000); }
+
+async function api(path, opts = {}) { const res = await fetch(path, opts); if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.detail || `HTTP ${res.status}`); } return res; }
+
+async function loadConversations() { try { const res = await api("/api/conversations"); state.conversations = await res.json(); renderConvList(); sidebarStatus.textContent = `${state.conversations.length} conversations`; } catch(e) { showToast("Failed to load conversations: " + e.message); } }
+
+function renderConvList() { convList.innerHTML = state.conversations.map(c => `<div class="conv-item${c.id===state.activeId?' active':''}" onclick="selectConversation(${c.id})"><span>${escapeHtml(c.title)||'（New Chat）'}</span><span class="count">${c.message_count}</span></div>`).join(""); }
+
+async function newChat() { try { const res = await api("/api/conversations", {method:"POST"}); const {id} = await res.json(); await loadConversations(); selectConversation(id); } catch(e) { showToast("Failed to create conversation: " + e.message); } }
+
+async function selectConversation(id) { state.activeId = id; state.turns = []; renderConvList(); chatInput.disabled = false; sendBtn.disabled = false; chatInput.focus(); try { const res = await api(`/api/conversations/${id}`); const data = await res.json(); renderChat(data); renderPanel(data); } catch(e) { showToast("Failed to load conversation: " + e.message); } }
+
+function renderChat(data) {
+  chatHeader.textContent = data.title || "Conversation #" + data.id;
+  chatMessages.innerHTML = "";
+  const predictions = data.predictions || [];
+  let predIdx = 0;
+  (data.messages || []).forEach((msg, i) => {
+    const div = document.createElement("div");
+    div.className = `msg ${msg.role}`;
+    div.innerHTML = `<div class="role">${msg.role}</div><div class="content">${marked.parse(msg.content)}</div>`;
+    chatMessages.appendChild(div);
+    if (msg.role === "user" && predIdx < predictions.length && i > 0) {
+      const pred = predictions[predIdx];
+      const info = document.createElement("div");
+      info.className = "agent-b-info";
+      if (pred.similarity_result) {
+        info.innerHTML = `<div class="prediction">Predicted: "${escapeHtml(pred.predicted_content || "")}"</div><div class="result ${pred.similarity_result}">${pred.similarity_result==="similar"?"✓":"✗"} ${pred.similarity_result}</div>${pred.llm_reason?`<div class="reason">${escapeHtml(pred.llm_reason)}</div>`:""}`;
+      } else {
+        info.innerHTML = `<div class="prediction">Predicted: "${escapeHtml(pred.predicted_content || "")}"</div>`;
+      }
+      chatMessages.appendChild(info);
+      predIdx++;
+    }
+  });
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+function renderPanel(data) {
+  const predictions = data.predictions || [];
+  const summaries = data.summaries || [];
+  let html = "";
+  if (summaries.length) {
+    html += '<div class="panel-section"><h3>Latest Summary</h3>';
+    const latest = summaries[summaries.length - 1];
+    html += `<div class="entry"><div class="label">v${latest.version}</div><div class="value" onclick="openModal(this)" data-label="Summary v${latest.version}" data-content="${escapeHtml(latest.content)}">${escapeHtml(latest.content.substring(0,100))}<span class="preview-hint">⋯ click to view</span></div></div>`;
+    html += "</div>";
+  }
+  if (predictions.length) {
+    html += '<div class="panel-section"><h3>Prediction History</h3>';
+    predictions.forEach(p => {
+      const tag = p.similarity_result ? `<span class="tag ${p.similarity_result}">${p.similarity_result}</span>` : '<span class="tag">pending</span>';
+      html += `<div class="entry"><div class="label">Predicted ${tag}</div><div class="value" onclick="openModal(this)" data-label="Predicted Message" data-content="${escapeHtml(p.predicted_content || "")}">"${escapeHtml((p.predicted_content||"").substring(0,100))}"<span class="preview-hint">⋯ click to view</span></div>${p.actual_content?`<div class="label" style="margin-top:4px">Actual</div><div class="value" onclick="openModal(this)" data-label="Actual Message" data-content="${escapeHtml(p.actual_content)}">"${escapeHtml(p.actual_content.substring(0,100))}"<span class="preview-hint">⋯ click to view</span></div>`:""}${p.llm_reason?`<div class="label" style="margin-top:4px">Reason</div><div class="value" onclick="openModal(this)" data-label="Judgment Reason" data-content="${escapeHtml(p.llm_reason)}">${escapeHtml(p.llm_reason.substring(0,100))}<span class="preview-hint">⋯ click to view</span></div>`:""}</div>`;
+    });
+    html += "</div>";
+  }
+  if (summaries.length > 1) {
+    html += '<div class="panel-section"><h3>Summary History</h3>';
+    summaries.slice().reverse().forEach(s => {
+      html += `<div class="entry"><div class="label">v${s.version} — ${s.created_at?new Date(s.created_at).toLocaleString():""}</div><div class="value" onclick="openModal(this)" data-label="Summary v${s.version}" data-content="${escapeHtml(s.content)}">${escapeHtml(s.content.substring(0,100))}<span class="preview-hint">⋯ click to view</span></div></div>`;
+    });
+    html += "</div>";
+  }
+  if (!html) html = '<div class="panel-empty">No LLM interactions yet</div>';
+  panelBody.innerHTML = html;
+}
+
+async function sendMessage() {
+  if (state.streaming || !state.activeId) return;
+  const text = chatInput.value.trim();
+  if (!text) return;
+  state.streaming = true; chatInput.disabled = true; sendBtn.disabled = true; chatInput.value = "";
+  const userDiv = document.createElement("div");
+  userDiv.className = "msg user";
+  userDiv.innerHTML = `<div class="role">user</div><div class="content"><p>${escapeHtml(text)}</p></div>`;
+  chatMessages.appendChild(userDiv);
+  const asstDiv = document.createElement("div");
+  asstDiv.className = "msg assistant";
+  asstDiv.innerHTML = `<div class="role">assistant</div><div class="content"><span class="cursor-blink">▌</span></div>`;
+  chatMessages.appendChild(asstDiv);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+  const contentEl = asstDiv.querySelector(".content");
+  let accumulated = ""; let turnData = {};
+  try {
+    const res = await fetch(`/api/conversations/${state.activeId}/chat`, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:text})});
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, {stream:true});
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith("data: ")) continue;
+        const data = JSON.parse(line.slice(6));
+        switch (data.type) {
+          case "token":
+            accumulated += data.content;
+            contentEl.innerHTML = marked.parse(accumulated);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+            break;
+          case "agent_b_compare":
+            turnData.compare = data;
+            if (data.similarity !== "first_message") {
+              const info = document.createElement("div");
+              info.className = "agent-b-info";
+              info.innerHTML = `<div class="prediction">Predicted: "${escapeHtml(data.predicted || "")}"</div><div class="result ${data.similarity}">${data.similarity==="similar"?"✓":"✗"} ${data.similarity}</div>${data.reason?`<div class="reason">${escapeHtml(data.reason)}</div>`:""}`;
+              userDiv.after(info);
+            }
+            break;
+          case "agent_b_predict":
+            turnData.predict = data;
+            const predInfo = document.createElement("div");
+            predInfo.className = "agent-b-info";
+            predInfo.innerHTML = `<div class="prediction">Predicted next: "${escapeHtml(data.predicted || "")}"</div>`;
+            asstDiv.after(predInfo);
+            break;
+          case "done":
+            turnData.reply = data.reply;
+            turnData.summary_version = data.summary_version;
+            break;
+        }
+      }
+    }
+    state.turns.push(turnData);
+    const detailRes = await api(`/api/conversations/${state.activeId}`);
+    const detail = await detailRes.json();
+    renderPanel(detail);
+    await loadConversations();
+  } catch(e) {
+    showToast("Error: " + e.message);
+    contentEl.innerHTML = marked.parse(accumulated || "*[Error receiving response]*");
+  } finally {
+    state.streaming = false; chatInput.disabled = false; sendBtn.disabled = false; chatInput.focus();
+  }
+}
+
+chatInput.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
+
+function escapeHtml(str) { const div = document.createElement("div"); div.textContent = str; return div.innerHTML; }
+
+function openModal(el) { document.getElementById("modal-title").textContent = el.dataset.label || ""; document.getElementById("modal-body").textContent = el.dataset.content || el.textContent.replace("⋯ click to view","").trim(); document.getElementById("modal-overlay").classList.add("show"); }
+function closeModal() { document.getElementById("modal-overlay").classList.remove("show"); }
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+
+loadConversations().then(() => { if (state.conversations.length) selectConversation(state.conversations[0].id); });
+</script>
+</body>
+</html>
