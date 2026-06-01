@@ -1,4 +1,4 @@
-﻿# Python
+# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -14,7 +14,7 @@ env/
 .env
 
 # Database
-*.db
+*.db*
 
 # IDE
 .vscode/
