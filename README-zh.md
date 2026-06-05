@@ -15,6 +15,8 @@ NextAttention 使用两个协作智能体：
 
 ### 交互流程
 
+![架构图](https://raw.githubusercontent.com/TankTangAI/NextAttention/master/docs/images/fig1.png)
+
 ```
 用户: U_t
   → Agent B（比对）: 将预测与实际 U_t 进行比对

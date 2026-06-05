@@ -15,6 +15,8 @@ This prediction-driven gating reduces unnecessary LLM calls during coherent exch
 
 ### Interaction Flow
 
+![Architecture](https://raw.githubusercontent.com/TankTangAI/NextAttention/master/docs/images/fig1.png)
+
 ```
 User: U_t
   → Agent B (Compare): Compare predictions vs actual U_t
