@@ -1,6 +1,8 @@
-﻿# NextAttention — Prediction-Driven Conversation Memory
+# nextAttention — Prediction-Driven Conversation Memory
 
 A dual-agent LLM framework that uses **prediction as a trigger** for adaptive conversation summarization.
+
+> **📄 Paper:** [Prediction-Driven Conversation Memory: A Dual-Agent Framework for Adaptive Dialogue Summarization](https://zenodo.org/records/20553586) — Zenodo
 
 ## Overview
 
