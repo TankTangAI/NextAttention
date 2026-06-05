@@ -1,4 +1,4 @@
-﻿"""
+"""
 FastAPI backend for the Web chat interface.
 
 Provides REST endpoints for conversations, messages, and SSE streaming for agent responses.
@@ -21,6 +21,19 @@ from src.llm import create_backend
 from src.agent_a import AgentA
 from src.agent_b import AgentB
 from src import config
+import json as _json
+
+def _parse_predicted(raw: str):
+    """Parse predicted_content from JSON list or return as plain string."""
+    if not raw:
+        return []
+    try:
+        parsed = _json.loads(raw)
+        if isinstance(parsed, list):
+            return parsed
+    except (_json.JSONDecodeError, TypeError):
+        pass
+    return [raw]
 
 
 # ── Models ────────────────────────────────────────────────────
@@ -117,7 +130,7 @@ def get_conversation_detail(conv_id: int):
         for pred in conv.predictions:
             predictions.append({
                 "id": pred.id,
-                "predicted_content": pred.predicted_content,
+                "predicted_content": _parse_predicted(pred.predicted_content),
                 "actual_content": pred.actual_content,
                 "similarity_result": pred.similarity_result,
                 "llm_reason": pred.llm_reason,
@@ -158,7 +171,7 @@ async def chat(conv_id: int, req: ChatRequest):
             latest_pred = repo.get_latest_prediction(session, conv_id)
             if latest_pred and latest_pred.predicted_content:
                 result = _agent_b.compare_and_update(session, conv_id, user_input)
-                yield f"data: {json.dumps({'type': 'agent_b_compare', 'predicted': latest_pred.predicted_content, 'actual': user_input, 'similarity': result['similarity'], 'reason': result['reason']})}\n\n"
+                yield f"data: {json.dumps({'type': 'agent_b_compare', 'predicted': _parse_predicted(latest_pred.predicted_content), 'actual': user_input, 'similarity': result['similarity'], 'reason': result['reason']})}\n\n"
             else:
                 yield f"data: {json.dumps({'type': 'agent_b_compare', 'similarity': 'first_message'})}\n\n"
 

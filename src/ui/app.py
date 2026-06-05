@@ -1,4 +1,4 @@
-﻿"""
+"""
 TUI application — the main interactive loop.
 
 Uses prompt_toolkit for input and rich for output display,
@@ -251,9 +251,15 @@ def run_app(
             repo.update_conversation_title(session, conv_id, title)
 
         # ── Agent B: Predict next user message ──
-        prediction = agent_b.predict_next(session, conv_id, reply)
+        predictions = agent_b.predict_next(session, conv_id, reply)
         has_prediction = True
-        console.print(Text(f"  predicted: \"{prediction[:80]}{'...' if len(prediction) > 80 else ''}\"", style="dim italic"))
+        if len(predictions) == 3:
+            console.print(Text(f"  predicted [延续]: \"" + predictions[0][:60] + ("..." if len(predictions[0]) > 60 else "") + "\"", style="dim italic"))
+            console.print(Text(f"  predicted [转折]: \"" + predictions[1][:60] + ("..." if len(predictions[1]) > 60 else "") + "\"", style="dim italic"))
+            console.print(Text(f"  predicted [新向]: \"" + predictions[2][:60] + ("..." if len(predictions[2]) > 60 else "") + "\"", style="dim italic"))
+        else:
+            console.print(Text(f"  predicted: {predictions}", style="dim italic"))
 
     session.close()
     console.print(Text("\nGoodbye.", style="dim"))
+
